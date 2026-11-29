@@ -87,7 +87,7 @@ public class ReceitaService {
     }
 
     public BigDecimal somarReceitasPorPeriodo(LocalDate inicio, LocalDate fim) {
-        return receitaRepository.somarReceitasPorPeriodo(inicio, fim);
+        return receitaRepository.somarReceitasPorPeriodo(inicio, fim, buscarUsuarioAutenticado().getId());
     }
 
     private Receita buscarEntidadePorId(Long id, Long usuarioId) {
