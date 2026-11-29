@@ -37,14 +37,14 @@ public class DespesaService {
     }
 
     public Page<DespesaResponseDTO> listar(Pageable pageable) {
-        return despesaRepository.findAll(pageable).map(this::converterParaDTO);
+        return despesaRepository.findByUsuarioId(buscarUsuarioAutenticado().getId(), pageable).map(this::converterParaDTO);
     }
 
     public List<DespesaResponseDTO> buscarPorCategoria(Long categoriaId) {
 
         buscarCategoria(categoriaId);
 
-        return despesaRepository.findByCategoriaId(categoriaId)
+        return despesaRepository.findByCategoriaIdAndUsuarioId(categoriaId, buscarUsuarioAutenticado().getId())
                 .stream()
                 .map(this::converterParaDTO)
                 .toList();
@@ -84,16 +84,16 @@ public class DespesaService {
     }
 
     public Page<DespesaResponseDTO> buscarPorPeriodo(
-            LocalDate inicio, LocalDate fim, Pageable pageable) {
+            LocalDate inicio, LocalDate fim,Pageable pageable) {
 
-        return despesaRepository.findByDataBetween(inicio, fim, pageable)
+        return despesaRepository.findByDataBetweenAndUsuarioId(inicio, fim, buscarUsuarioAutenticado().getId(), pageable)
                 .map(this::converterParaDTO);
     }
 
     public Page<DespesaResponseDTO> buscarPorFaixaDeValor(
-            BigDecimal valorMinimo, BigDecimal valorMaximo, Pageable pageable) {
+            BigDecimal valorMinimo, BigDecimal valorMaximo,Pageable pageable) {
 
-        return despesaRepository.findByValorBetween(valorMinimo, valorMaximo, pageable)
+        return despesaRepository.findByValorBetweenAndUsuarioId(valorMinimo, valorMaximo, buscarUsuarioAutenticado().getId(), pageable)
                 .map(this::converterParaDTO);
     }
 
@@ -103,8 +103,8 @@ public class DespesaService {
 
         buscarCategoria(categoriaId);
 
-        return despesaRepository.findByCategoriaIdAndValorBetween(
-                        categoriaId, valorMinimo, valorMaximo, pageable)
+        return despesaRepository.findByCategoriaIdAndValorBetweenAndUsuarioId(
+                        categoriaId, valorMinimo, valorMaximo, buscarUsuarioAutenticado().getId(), pageable)
                 .map(this::converterParaDTO);
     }
 
@@ -114,17 +114,17 @@ public class DespesaService {
 
         buscarCategoria(categoriaId);
 
-        return despesaRepository.findByCategoriaIdAndDataBetween(
-                        categoriaId, dataInicial, dataFinal, pageable)
+        return despesaRepository.findByCategoriaIdAndDataBetweenAndUsuarioId(
+                        categoriaId, dataInicial, dataFinal, buscarUsuarioAutenticado().getId(), pageable)
                 .map(this::converterParaDTO);
     }
 
     public BigDecimal somarDespesasPorPeriodo(LocalDate inicio, LocalDate fim) {
-        return despesaRepository.somarDespesasPorPeriodo(inicio, fim);
+        return despesaRepository.somarDespesasPorPeriodo(inicio, fim, buscarUsuarioAutenticado().getId());
     }
 
     private Despesa buscarEntidadePorId(Long id) {
-        return despesaRepository.findById(id)
+        return despesaRepository.findByIdAndUsuarioId(id, buscarUsuarioAutenticado().getId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Despesa não encontrada"));
     }
