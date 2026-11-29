@@ -25,9 +25,10 @@ public interface ReceitaRepository extends JpaRepository<Receita, Long> {
     );
     Optional<Receita> findByIdAndUsuarioId(Long id, Long usuarioId);
 
-    @Query("SELECT COALESCE(SUM(r.valor), 0) FROM Receita r WHERE r.data BETWEEN :inicio AND :fim")
+    @Query("SELECT COALESCE(SUM(r.valor), 0) FROM Receita r WHERE r.data BETWEEN :inicio AND :fim AND r.usuario.id = :usuarioId")
     BigDecimal somarReceitasPorPeriodo(
             @Param("inicio") LocalDate inicio,
-            @Param("fim") LocalDate fim
-    );
+            @Param("fim") LocalDate fim,
+            @Param("usuarioId") Long usuarioId
+            );
 }
