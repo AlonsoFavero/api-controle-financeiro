@@ -10,18 +10,22 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface DespesaRepository extends JpaRepository<Despesa, Long> {
 
-    List<Despesa> findByCategoriaId(Long categoriaId);
-    Page<Despesa> findByDataBetween(LocalDate inicio, LocalDate fim, Pageable pageable);
-    Page<Despesa> findByValorBetween(BigDecimal valorMinimo, BigDecimal valorMaximo, Pageable pageable);
-    Page<Despesa> findByCategoriaIdAndValorBetween(Long categoriaId, BigDecimal valorMinimo, BigDecimal valorMaximo, Pageable pageable);
-    Page<Despesa> findByCategoriaIdAndDataBetween(Long categoriaId, LocalDate dataInicial, LocalDate dataFinal, Pageable pageable);
+    List<Despesa> findByCategoriaIdAndUsuarioId(Long categoriaId, Long usuarioId);
+    Page<Despesa> findByDataBetweenAndUsuarioId(LocalDate inicio, LocalDate fim, Long usuarioId, Pageable pageable);
+    Page<Despesa> findByValorBetweenAndUsuarioId(BigDecimal valorMinimo, BigDecimal valorMaximo, Long usuarioId, Pageable pageable);
+    Page<Despesa> findByCategoriaIdAndValorBetweenAndUsuarioId(Long categoriaId, BigDecimal valorMinimo, BigDecimal valorMaximo, Long usuarioId, Pageable pageable);
+    Page<Despesa> findByCategoriaIdAndDataBetweenAndUsuarioId(Long categoriaId, LocalDate dataInicial, LocalDate dataFinal, Long usuarioId, Pageable pageable);
+    Page<Despesa> findByUsuarioId(Long usuarioId, Pageable pageable);
+    Optional<Despesa> findByIdAndUsuarioId(Long id, Long usuarioId);
 
     @Query("SELECT COALESCE(SUM(d.valor), 0) FROM Despesa d WHERE d.data BETWEEN :inicio AND :fim")
     BigDecimal somarDespesasPorPeriodo(
             @Param("inicio") LocalDate inicio,
-            @Param("fim") LocalDate fim
+            @Param("fim") LocalDate fim,
+            @Param("usuarioId") Long usuarioId
     );
 }
