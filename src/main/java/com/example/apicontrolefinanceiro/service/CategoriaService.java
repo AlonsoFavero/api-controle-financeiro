@@ -4,7 +4,9 @@ import com.example.apicontrolefinanceiro.model.Categoria;
 import com.example.apicontrolefinanceiro.model.Despesa;
 import com.example.apicontrolefinanceiro.repository.CategoriaRepository;
 import com.example.apicontrolefinanceiro.repository.DespesaRepository;
+import com.example.apicontrolefinanceiro.repository.UsuarioRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -15,11 +17,13 @@ public class CategoriaService {
 
     private final CategoriaRepository categoriaRepository;
     private final DespesaRepository despesaRepository;
+    private final UsuarioRepository usuarioRepository;
 
-    public CategoriaService(CategoriaRepository categoriaRepository, DespesaRepository despesaRepository) {
+    public CategoriaService(CategoriaRepository categoriaRepository, DespesaRepository despesaRepository, UsuarioRepository usuarioRepository) {
 
         this.categoriaRepository = categoriaRepository;
         this.despesaRepository = despesaRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     public List<Categoria> listar(){
@@ -46,8 +50,12 @@ public class CategoriaService {
 
     public void excluir(Long id){
 
+        Long usuarioId = usuarioRepository.findByEmail(
+                SecurityContextHolder.getContext().getAuthentication().getName()
+        ).orElseThrow().getId();
+
         Categoria categoria = buscarPorId(id);
-       List<Despesa> despesas = despesaRepository.findByCategoriaId(id);
+       List<Despesa> despesas = despesaRepository.findByCategoriaIdAndUsuarioId(id, usuarioId);
 
         if(!despesas.isEmpty()){
             throw new ResponseStatusException(HttpStatus.CONFLICT, "categoria possui despesas vinculadas");
