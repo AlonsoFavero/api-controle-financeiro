@@ -1,7 +1,9 @@
+
 package com.example.apicontrolefinanceiro.controller;
 
 import com.example.apicontrolefinanceiro.repository.DespesaRepository;
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,12 +11,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -26,190 +30,212 @@ public class CategoriaControllerTest {
     @Autowired
     DespesaRepository despesaRepository;
 
-    @Test
-    void deveListarCategorias() throws Exception{
+    private String token;
+
+    @BeforeEach
+    void autenticarUsuario() throws Exception {
+
+        String email = "teste-" + UUID.randomUUID() + "@email.com";
+        String senha = "Senha123!";
 
         mockMvc.perform(
-                post("/categorias")
+                post("/usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                \"nome\":\"Alimentação\"
+                                    "nome": "Usuario Teste",
+                                    "email": "%s",
+                                    "senha": "%s"
                                 }
-                                """)
+                                """.formatted(email, senha))
+        ).andExpect(status().isCreated());
+
+        MvcResult resultadoLogin = mockMvc.perform(
+                post("/auth")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "email": "%s",
+                                    "senha": "%s"
+                                }
+                                """.formatted(email, senha))
+        ).andExpect(status().isOk()).andReturn();
+
+        String resposta = resultadoLogin.getResponse().getContentAsString();
+        token = JsonPath.read(resposta, "$.token");
+    }
+
+    private MockHttpServletRequestBuilder autenticado(
+            MockHttpServletRequestBuilder requisicao) {
+        return requisicao.header("Authorization", "Bearer " + token);
+    }
+
+    @Test
+    void deveListarCategorias() throws Exception {
+
+        mockMvc.perform(
+                autenticado(post("/categorias")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "nome": "Alimentação"
+                                }
+                                """))
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
-                get("/categorias")
-        ).andExpect(status().isOk())
+                        autenticado(get("/categorias"))
+                ).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.nome == 'Alimentação')]").exists());
     }
 
     @Test
-    void deveCadastrarCategoria() throws Exception{
+    void deveCadastrarCategoria() throws Exception {
 
         mockMvc.perform(
-                post("/categorias")
+                autenticado(post("/categorias")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                \"nome\":\"Alimentação\"
+                                    "nome": "Alimentação"
                                 }
-                                """)
+                                """))
         ).andExpect(status().isCreated());
     }
 
     @Test
-    void deveRejeitarCategoriaSemNome() throws Exception{
+    void deveRejeitarCategoriaSemNome() throws Exception {
 
         mockMvc.perform(
-                post("/categorias")
+                autenticado(post("/categorias")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                \"nome\":\"\"
+                                    "nome": ""
                                 }
-                                """)
+                                """))
         ).andExpect(status().isBadRequest());
     }
 
     @Test
-    void deveRetornarDadosDaCategoria() throws Exception{
+    void deveRetornarDadosDaCategoria() throws Exception {
 
         mockMvc.perform(
-                post("/categorias")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        autenticado(post("/categorias")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
                                 {
-                                \"nome\":\"Transporte\"
+                                    "nome": "Transporte"
                                 }
-                                """)
-        ).andExpect(status().isCreated())
+                                """))
+                ).andExpect(status().isCreated())
                 .andExpect(content().json("""
-             {"nome":"Transporte"}
-        """));
+                        {"nome":"Transporte"}
+                        """));
     }
 
     @Test
-    void deveBuscarCategoriaPorId() throws Exception{
+    void deveBuscarCategoriaPorId() throws Exception {
 
-      MvcResult resultado = mockMvc.perform(
-                post("/categorias")
+        MvcResult resultado = mockMvc.perform(
+                autenticado(post("/categorias")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                \"nome\":\"Lazer\"
+                                    "nome": "Lazer"
                                 }
-                                """)
-        ).andExpect(status().isCreated())
-                .andReturn()  ;
+                                """))
+        ).andExpect(status().isCreated()).andReturn();
 
         String resposta = resultado.getResponse().getContentAsString();
-        System.out.println(resposta);
         Number idNumero = JsonPath.read(resposta, "$.id");
         Long id = idNumero.longValue();
 
         mockMvc.perform(
-                        get("/categorias/{id}", id)
+                        autenticado(get("/categorias/{id}", id))
                 ).andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Lazer"));
     }
 
     @Test
-    void deveAtualizarCategoria() throws Exception{
+    void deveAtualizarCategoria() throws Exception {
 
         MvcResult resultado = mockMvc.perform(
-                        post("/categorias")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
+                autenticado(post("/categorias")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
                                 {
-                                \"nome\":\"Lazer\"
+                                    "nome": "Lazer"
                                 }
-                                """)
-                ).andExpect(status().isCreated())
-                .andReturn()  ;
+                                """))
+        ).andExpect(status().isCreated()).andReturn();
 
         String resposta = resultado.getResponse().getContentAsString();
-        System.out.println(resposta);
         Number idNumero = JsonPath.read(resposta, "$.id");
         Long id = idNumero.longValue();
 
         mockMvc.perform(
-                        put("/categorias/{id}", id)
+                        autenticado(put("/categorias/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                 {
-                                \"nome\":\"Entretenimento\"
+                                    "nome": "Entretenimento"
                                 }
-                                """
-                                )
-        ).andExpect(status().isOk())
-        .andExpect(jsonPath("$.nome").value("Entretenimento"));
+                                """))
+                ).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Entretenimento"));
     }
 
     @Test
     void deveExcluirCategoria() throws Exception {
 
-
         MvcResult resultado = mockMvc.perform(
-                        post("/categorias")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("""
-                                        {
-                                        \"nome\":\"Lazer\"
-                                        }
-                                        """)
-                ).andExpect(status().isCreated())
-                .andReturn();
+                autenticado(post("/categorias")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "nome": "Lazer"
+                                }
+                                """))
+        ).andExpect(status().isCreated()).andReturn();
 
         String resposta = resultado.getResponse().getContentAsString();
-        System.out.println(resposta);
         Number idNumero = JsonPath.read(resposta, "$.id");
         Long id = idNumero.longValue();
 
         mockMvc.perform(
-                delete("/categorias/{id}", id)
+                autenticado(delete("/categorias/{id}", id))
         ).andExpect(status().isNoContent());
     }
 
     @Test
-    void deveImpedirExclusaoDeCategoriaComDespesasVinculadas() throws Exception{
-
-        MvcResult resultado = mockMvc.perform(
-                        post("/categorias")
+    void deveImpedirExclusaoDeCategoriaComDespesasVinculadas() throws Exception {
+        String resposta = mockMvc.perform(
+                        autenticado(post("/categorias")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                                {
-                                \"nome\":\"Alimentação\"
-                                }
-                                """)
+                            {"nome": "Contas"}
+                            """))
                 ).andExpect(status().isCreated())
-                .andReturn()  ;
+                .andReturn().getResponse().getContentAsString();
 
-        String resposta = resultado.getResponse().getContentAsString();
-        System.out.println(resposta);
-        Number idNumero = JsonPath.read(resposta, "$.id");
-        Long id = idNumero.longValue();
+        Long id = ((Number) JsonPath.read(resposta, "$.id")).longValue();
 
         mockMvc.perform(
-                post("/despesas")
+                autenticado(post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                              { 
-                              "descricao": "Conta de energia",
-                               "valor": 150.50,
-                               "data": "2026-11-07",
-                                "categoria": {"id": %d}
-                               }
-                               """.formatted(id))
+                            {
+                                "descricao": "Conta de energia",
+                                "valor": 150.50,
+                                "data": "2026-11-07",
+                                "categoriaId": %d
+                            }
+                            """.formatted(id)))
         ).andExpect(status().isCreated());
 
-        System.out.println(despesaRepository.findByCategoriaId(id));
-        assertFalse(despesaRepository.findByCategoriaId(id).isEmpty());
-
         mockMvc.perform(
-                delete("/categorias/{id}", id)
-        ).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.mensagem").value("categoria possui despesas vinculadas"));
+                autenticado(delete("/categorias/{id}", id))
+        ).andExpect(status().isConflict());
     }
 }

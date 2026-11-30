@@ -10,12 +10,16 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import static org.hamcrest.Matchers.is;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import java.util.UUID;
 
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -25,19 +29,63 @@ public class DespesaControllerTest {
     MockMvc mockMvc;
 
     @Autowired
+    WebApplicationContext webApplicationContext;
+
+    @Autowired
     DespesaRepository despesaRepository;
+
+    Long categoriaId;
+
 
     @BeforeEach
     void configurarCategoria() throws Exception {
 
         despesaRepository.deleteAll();
 
+        String email = UUID.randomUUID() + "@teste.com";
+
         mockMvc.perform(
-                post("/categorias")
+                post("/usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nome\":\"Alimentação\"}")
+                        .content("""
+                            {
+                                "nome": "Usuario Teste",
+                                "email": "%s",
+                                "senha": "Senha123!"
+                            }
+                            """.formatted(email))
         ).andExpect(status().isCreated());
+
+        String resposta = mockMvc.perform(
+                        post("/auth")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                            {
+                                "email": "%s",
+                                "senha": "Senha123!"
+                            }
+                            """.formatted(email))
+                ).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        String token = JsonPath.read(resposta, "$.token");
+
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .defaultRequest(get("/")
+                        .header("Authorization", "Bearer " + token))
+                .build();
+
+        String categoriaResposta = mockMvc.perform(
+                        post("/categorias")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"nome\":\"Alimentação\"}")
+                ).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        categoriaId = ((Number) JsonPath.read(categoriaResposta, "$.id")).longValue();
     }
+
 
     @Test
     void deveListarDespesa() throws Exception {
@@ -53,7 +101,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -65,7 +113,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":999}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":999}")
 
                 ).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
@@ -80,7 +128,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -100,7 +148,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -112,7 +160,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 put("/despesas/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia atualizada\", \"valor\":180.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia atualizada\", \"valor\":180.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
         ).andExpect(status().isOk());
     }
 
@@ -122,7 +170,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -142,7 +190,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -156,7 +204,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"conta de energia\", \"valor\": -150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"conta de energia\", \"valor\": -150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -170,7 +218,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"conta de energia\", \"valor\":150.50, \"data\":null, \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"conta de energia\", \"valor\":150.50, \"data\":null, \"categoriaId\":1}")
 
                 ).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -185,7 +233,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":null}")
+                                .content("{\"descricao\":\"conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":null}")
 
                 ).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -199,7 +247,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"conta de energia\", \"valor\":null, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"conta de energia\", \"valor\":null, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
         ).andExpect(status().isBadRequest());
     }
@@ -210,7 +258,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"conta de energia\", \"valor\":0, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"conta de energia\", \"valor\":0, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
         ).andExpect(status().isBadRequest());
     }
@@ -221,7 +269,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -233,7 +281,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         put("/despesas/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":-100, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":-100, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -248,7 +296,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -260,7 +308,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         put("/despesas/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -275,7 +323,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -287,7 +335,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         put("/despesas/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\": null}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\": null}")
 
                 ).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -301,7 +349,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -313,7 +361,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         put("/despesas/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\" :999}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":999}")
 
                 ).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
@@ -327,7 +375,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -339,7 +387,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                         put("/despesas/{id}", id)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\": null, \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\": null, \"categoriaId\":1}")
 
                 ).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
@@ -354,7 +402,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -366,7 +414,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 put("/despesas/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":null, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":null, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
         ).andExpect(status().isBadRequest());
     }
@@ -377,7 +425,7 @@ public class DespesaControllerTest {
         MvcResult resultado = mockMvc.perform(
                         post("/despesas")
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                                .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
                 ).andExpect(status().isCreated())
                 .andReturn();
@@ -389,7 +437,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 put("/despesas/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":0, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":0, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
         ).andExpect(status().isBadRequest());
     }
@@ -411,7 +459,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-07\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -432,7 +480,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Passagem de Ônibus \", \"valor\":20.00, \"data\":\"2026-11-08\", \"categoria\":{\"id\":2}}")
+                        .content("{\"descricao\":\"Passagem de Ônibus \", \"valor\":20.00, \"data\":\"2026-11-08\", \"categoriaId\":2}")
 
         ).andExpect(status().isCreated());
 
@@ -470,7 +518,7 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-10\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-10\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -509,14 +557,14 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-10\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-10\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-12-10\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-12-10\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -534,14 +582,14 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-01\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-01\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-30\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-30\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -559,14 +607,14 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-01\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.50, \"data\":\"2026-11-01\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.50, \"data\":\"2026-11-30\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.50, \"data\":\"2026-11-30\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -584,14 +632,14 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":100.00, \"data\":\"2026-11-01\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":100.00, \"data\":\"2026-11-01\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":500.00, \"data\":\"2026-11-30\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":500.00, \"data\":\"2026-11-30\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -630,14 +678,14 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-11-30\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-11-30\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-11-30\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-11-30\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -682,14 +730,14 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-11\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-11\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-11-30\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-11-30\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -724,14 +772,14 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-01\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-01\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -762,21 +810,21 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -799,21 +847,21 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -836,21 +884,21 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":300.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":300.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-31\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
@@ -870,21 +918,21 @@ public class DespesaControllerTest {
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":300.00, \"data\":\"2026-10-11\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":300.00, \"data\":\"2026-10-11\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-11-15\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":600.00, \"data\":\"2026-11-15\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
         mockMvc.perform(
                 post("/despesas")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-05\", \"categoria\":{\"id\":1}}")
+                        .content("{\"descricao\":\"Conta de energia\", \"valor\":150.00, \"data\":\"2026-10-05\", \"categoriaId\":1}")
 
         ).andExpect(status().isCreated());
 
