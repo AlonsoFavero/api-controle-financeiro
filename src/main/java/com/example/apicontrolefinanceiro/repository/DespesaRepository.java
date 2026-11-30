@@ -21,6 +21,7 @@ public interface DespesaRepository extends JpaRepository<Despesa, Long> {
     Page<Despesa> findByCategoriaIdAndDataBetweenAndUsuarioId(Long categoriaId, LocalDate dataInicial, LocalDate dataFinal, Long usuarioId, Pageable pageable);
     Page<Despesa> findByUsuarioId(Long usuarioId, Pageable pageable);
     Optional<Despesa> findByIdAndUsuarioId(Long id, Long usuarioId);
+    List<Despesa> findByCategoriaId(Long categoriaId);
 
     @Query("SELECT COALESCE(SUM(d.valor), 0) FROM Despesa d WHERE d.data BETWEEN :inicio AND :fim")
     BigDecimal somarDespesasPorPeriodo(
