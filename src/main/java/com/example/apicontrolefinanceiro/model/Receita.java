@@ -28,9 +28,11 @@ public class Receita {
     @Positive
     private BigDecimal valor;
 
+    @NotNull
     @Schema(description = "Data em que a receita foi recebida", example = "2026-11-19")
     private LocalDate data;
 
+    @NotNull
     @ManyToOne
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
