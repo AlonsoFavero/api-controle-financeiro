@@ -7,11 +7,14 @@ import com.example.apicontrolefinanceiro.dto.TransacaoResponseDTO;
 import com.example.apicontrolefinanceiro.model.Categoria;
 import com.example.apicontrolefinanceiro.model.TipoTransacao;
 import com.example.apicontrolefinanceiro.model.Transacao;
+import com.example.apicontrolefinanceiro.model.Usuario;
 import com.example.apicontrolefinanceiro.repository.CategoriaRepository;
 import com.example.apicontrolefinanceiro.repository.TransacaoRepository;
+import com.example.apicontrolefinanceiro.repository.UsuarioRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -24,12 +27,15 @@ public class TransacaoService {
 
     private final TransacaoRepository transacaoRepository;
     private final CategoriaRepository categoriaRepository;
+    private final UsuarioRepository usuarioRepository;
 
     public TransacaoService(
             TransacaoRepository transacaoRepository,
-            CategoriaRepository categoriaRepository) {
+            CategoriaRepository categoriaRepository,
+            UsuarioRepository usuarioRepository) {
         this.transacaoRepository = transacaoRepository;
         this.categoriaRepository = categoriaRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     public TransacaoResponseDTO salvar(TransacaoRequestDTO dados) {
@@ -40,12 +46,14 @@ public class TransacaoService {
         transacao.setTipo(dados.getTipo());
         transacao.setData(dados.getData());
         transacao.setCategoria(buscarCategoriaPorId(dados.getCategoriaId()));
+        transacao.setUsuario(buscarUsuarioAutenticado());
 
         return converterParaDTO(transacaoRepository.save(transacao));
     }
 
     public List<TransacaoResponseDTO> listar() {
-        return transacaoRepository.findAll()
+        return transacaoRepository.findByUsuarioId(
+                        buscarUsuarioAutenticado().getId())
                 .stream()
                 .map(this::converterParaDTO)
                 .toList();
@@ -56,18 +64,21 @@ public class TransacaoService {
     }
 
     public void excluirPorId(Long id) {
-        buscarEntidadePorId(id);
-        transacaoRepository.deleteById(id);
+        Transacao transacao = buscarEntidadePorId(id);
+        transacaoRepository.delete(transacao);
     }
 
-    public TransacaoResponseDTO atualizar(Long id, TransacaoRequestDTO novosDados) {
+    public TransacaoResponseDTO atualizar(
+            Long id, TransacaoRequestDTO novosDados) {
+
         Transacao transacao = buscarEntidadePorId(id);
 
         transacao.setDescricao(novosDados.getDescricao());
         transacao.setData(novosDados.getData());
         transacao.setTipo(novosDados.getTipo());
         transacao.setValor(novosDados.getValor());
-        transacao.setCategoria(buscarCategoriaPorId(novosDados.getCategoriaId()));
+        transacao.setCategoria(
+                buscarCategoriaPorId(novosDados.getCategoriaId()));
 
         return converterParaDTO(transacaoRepository.save(transacao));
     }
@@ -75,7 +86,7 @@ public class TransacaoService {
     public BigDecimal calcularSaldo() {
         BigDecimal saldo = BigDecimal.ZERO;
 
-        for (Transacao transacao : transacaoRepository.findAll()) {
+        for (Transacao transacao : buscarTransacoesDoUsuario()) {
             if (transacao.getTipo() == TipoTransacao.RECEITA) {
                 saldo = saldo.add(transacao.getValor());
             } else {
@@ -87,44 +98,44 @@ public class TransacaoService {
     }
 
     public List<TransacaoResponseDTO> buscarPorTipo(TipoTransacao tipo) {
-        return transacaoRepository.findByTipo(tipo)
+        return transacaoRepository.findByTipoAndUsuarioId(
+                        tipo, buscarUsuarioAutenticado().getId())
                 .stream()
                 .map(this::converterParaDTO)
                 .toList();
     }
 
     public BigDecimal calcularTotalReceitas() {
-        BigDecimal saldo = BigDecimal.ZERO;
+        BigDecimal total = BigDecimal.ZERO;
 
-        for (Transacao transacao : transacaoRepository.findAll()) {
+        for (Transacao transacao : buscarTransacoesDoUsuario()) {
             if (transacao.getTipo() == TipoTransacao.RECEITA) {
-                saldo = saldo.add(transacao.getValor());
+                total = total.add(transacao.getValor());
             }
         }
 
-        return saldo;
+        return total;
     }
 
     public BigDecimal calcularTotalDespesas() {
-        BigDecimal saldo = BigDecimal.ZERO;
+        BigDecimal total = BigDecimal.ZERO;
 
-        for (Transacao transacao : transacaoRepository.findAll()) {
+        for (Transacao transacao : buscarTransacoesDoUsuario()) {
             if (transacao.getTipo() == TipoTransacao.DESPESA) {
-                saldo = saldo.add(transacao.getValor());
+                total = total.add(transacao.getValor());
             }
         }
 
-        return saldo;
+        return total;
     }
 
     public List<TransacaoResponseDTO> buscarPorPeriodo(
             LocalDate inicio, LocalDate fim) {
 
-        if (inicio.isAfter(fim)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
+        validarPeriodo(inicio, fim);
 
-        return transacaoRepository.findByDataBetween(inicio, fim)
+        return transacaoRepository.findByDataBetweenAndUsuarioId(
+                        inicio, fim, buscarUsuarioAutenticado().getId())
                 .stream()
                 .map(this::converterParaDTO)
                 .toList();
@@ -133,32 +144,38 @@ public class TransacaoService {
     public BigDecimal calcularReceitasPorPeriodo(
             LocalDate inicio, LocalDate fim) {
 
-        BigDecimal saldo = BigDecimal.ZERO;
+        validarPeriodo(inicio, fim);
 
-        for (Transacao transacao : transacaoRepository.findByDataBetween(inicio, fim)) {
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (Transacao transacao : buscarTransacoesPorPeriodo(inicio, fim)) {
             if (transacao.getTipo() == TipoTransacao.RECEITA) {
-                saldo = saldo.add(transacao.getValor());
+                total = total.add(transacao.getValor());
             }
         }
 
-        return saldo;
+        return total;
     }
 
     public BigDecimal calcularDespesasPorPeriodo(
             LocalDate inicio, LocalDate fim) {
 
-        BigDecimal saldo = BigDecimal.ZERO;
+        validarPeriodo(inicio, fim);
 
-        for (Transacao transacao : transacaoRepository.findByDataBetween(inicio, fim)) {
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (Transacao transacao : buscarTransacoesPorPeriodo(inicio, fim)) {
             if (transacao.getTipo() == TipoTransacao.DESPESA) {
-                saldo = saldo.add(transacao.getValor());
+                total = total.add(transacao.getValor());
             }
         }
 
-        return saldo;
+        return total;
     }
 
-    public BigDecimal calcularSaldoPorPeriodo(LocalDate inicio, LocalDate fim) {
+    public BigDecimal calcularSaldoPorPeriodo(
+            LocalDate inicio, LocalDate fim) {
+
         BigDecimal receitas = calcularReceitasPorPeriodo(inicio, fim);
         BigDecimal despesas = calcularDespesasPorPeriodo(inicio, fim);
 
@@ -176,7 +193,8 @@ public class TransacaoService {
     }
 
     public List<TransacaoResponseDTO> listarPorDataDesc() {
-        return transacaoRepository.findAllByOrderByDataDesc()
+        return transacaoRepository.findByUsuarioIdOrderByDataDesc(
+                        buscarUsuarioAutenticado().getId())
                 .stream()
                 .map(this::converterParaDTO)
                 .toList();
@@ -186,17 +204,21 @@ public class TransacaoService {
             BigDecimal valorMinimo, BigDecimal valorMaximo) {
 
         if (valorMinimo.compareTo(valorMaximo) > 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Faixa de valores inválida");
         }
 
-        return transacaoRepository.findAllByValorBetween(valorMinimo, valorMaximo)
+        return transacaoRepository.findByValorBetweenAndUsuarioId(
+                        valorMinimo, valorMaximo,
+                        buscarUsuarioAutenticado().getId())
                 .stream()
                 .map(this::converterParaDTO)
                 .toList();
     }
 
     public Page<TransacaoResponseDTO> listarPaginado(Pageable pageable) {
-        return transacaoRepository.findAll(pageable)
+        return transacaoRepository.findByUsuarioId(
+                        buscarUsuarioAutenticado().getId(), pageable)
                 .map(this::converterParaDTO);
     }
 
@@ -207,9 +229,44 @@ public class TransacaoService {
     }
 
     private Transacao buscarEntidadePorId(Long id) {
-        return transacaoRepository.findById(id)
+        return transacaoRepository.findByIdAndUsuarioId(
+                        id, buscarUsuarioAutenticado().getId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Transação não encontrada"));
+    }
+
+    private Usuario buscarUsuarioAutenticado() {
+        var autenticacao = SecurityContextHolder.getContext().getAuthentication();
+
+        if (autenticacao == null || !autenticacao.isAuthenticated()
+                || autenticacao.getName() == null
+                || autenticacao.getName().equals("anonymousUser")) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Usuário não autenticado");
+        }
+
+        return usuarioRepository.findByEmail(autenticacao.getName())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED, "Usuário não encontrado"));
+    }
+
+    private List<Transacao> buscarTransacoesDoUsuario() {
+        return transacaoRepository.findByUsuarioId(
+                buscarUsuarioAutenticado().getId());
+    }
+
+    private List<Transacao> buscarTransacoesPorPeriodo(
+            LocalDate inicio, LocalDate fim) {
+
+        return transacaoRepository.findByDataBetweenAndUsuarioId(
+                inicio, fim, buscarUsuarioAutenticado().getId());
+    }
+
+    private void validarPeriodo(LocalDate inicio, LocalDate fim) {
+        if (inicio.isAfter(fim)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Período inválido");
+        }
     }
 
     private TransacaoResponseDTO converterParaDTO(Transacao transacao) {

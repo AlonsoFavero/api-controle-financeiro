@@ -27,9 +27,21 @@ public class Transacao {
     @ManyToOne
     @JoinColumn(name = "categoria_id")
     private Categoria categoria;
+    @NotNull
+    @ManyToOne
+    @JoinColumn(name = "usuario_Id")
+    private Usuario usuario;
 
     public Transacao(){
 
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
+    }
+
+    public void setUsuario(Usuario usuario) {
+        this.usuario = usuario;
     }
 
     public Categoria getCategoria() {
