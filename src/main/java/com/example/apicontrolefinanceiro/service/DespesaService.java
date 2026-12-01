@@ -135,7 +135,7 @@ public class DespesaService {
                 buscarUsuarioAutenticado().getId()
         ).orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
-                "Categoria não encontrada"
+                "categoria não encontrada"
         ));
     }
 
