@@ -69,6 +69,8 @@ Um dos principais objetivos é garantir que cada usuário tenha acesso somente �
 
 ## 🏗️ Arquitetura e organização
 
+![Arquitetura da API](docs/arquitetura.png)
+
 O projeto utiliza uma estrutura organizada em camadas, separando as responsabilidades da aplicação.
 
 ```text
