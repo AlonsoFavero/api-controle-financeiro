@@ -85,11 +85,20 @@ public class ResumoFinanceiroControllerTest {
                         .header("Authorization", "Bearer " + token))
                 .build();
 
-        Categoria categoria = new Categoria();
-        categoria.setNome("Contas");
+        MvcResult categoriaResult = mockMvc.perform(
+                post("/categorias")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                        {"nome":"Contas"}
+                        """)
+        ).andExpect(status().isCreated()).andReturn();
 
-        Categoria categoriaSalva = categoriaRepository.save(categoria);
-        categoriaId = categoriaSalva.getId();
+        Number id = JsonPath.read(
+                categoriaResult.getResponse().getContentAsString(),
+                "$.id"
+        );
+
+        categoriaId = id.longValue();
     }
 
     @Test
