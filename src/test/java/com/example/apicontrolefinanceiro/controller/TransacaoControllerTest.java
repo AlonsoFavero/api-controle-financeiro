@@ -1,0 +1,121 @@
+package com.example.apicontrolefinanceiro.controller;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class TransacaoControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    private String obterToken(String email) throws Exception {
+        String resposta = mockMvc.perform(post("/auth")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {
+                        "email": "%s",
+                        "senha": "Senha123!"
+                    }
+                    """.formatted(email)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return com.jayway.jsonpath.JsonPath
+                .parse(resposta).read("$.token");
+    }
+
+    @Test
+    void deveImpedirOutroUsuarioDeConsultarTransacao() throws Exception {
+
+        // Criar usuário A
+        String emailA = "usuarioA" + System.currentTimeMillis() + "@teste.com";
+
+        mockMvc.perform(post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {
+                        "nome": "Usuario A",
+                        "email": "%s",
+                        "senha": "Senha123!"
+                    }
+                    """.formatted(emailA)))
+                .andExpect(status().isCreated());
+
+        // Autenticar usuário A
+        String tokenA = obterToken(emailA);
+
+        // Criar categoria para A
+        String categoriaJson = mockMvc.perform(post("/categorias")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {
+                        "nome": "Alimentação",
+                        "descricao": "Categoria de teste"
+                    }
+                    """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        Long categoriaId = com.jayway.jsonpath.JsonPath
+                .parse(categoriaJson).read("$.id", Long.class);
+
+        // Criar transação para A
+        String transacaoJson = mockMvc.perform(post("/transacoes")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {
+                        "descricao": "Compra de teste",
+                        "valor": 100.00,
+                        "tipo": "DESPESA",
+                        "data": "2026-12-01",
+                        "categoriaId": %d
+                    }
+                    """.formatted(categoriaId)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        Long transacaoId = com.jayway.jsonpath.JsonPath
+                .parse(transacaoJson).read("$.id", Long.class);
+
+        // Criar usuário B
+        String emailB = "usuarioB" + System.currentTimeMillis() + "@teste.com";
+
+        mockMvc.perform(post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {
+                        "nome": "Usuario B",
+                        "email": "%s",
+                        "senha": "Senha123!"
+                    }
+                    """.formatted(emailB)))
+                .andExpect(status().isCreated());
+
+        // Autenticar usuário B
+        String tokenB = obterToken(emailB);
+
+        // B tenta consultar a transação de A
+        mockMvc.perform(get("/transacoes/" + transacaoId)
+                        .header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isNotFound());
+    }
+
+
+}
