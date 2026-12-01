@@ -279,4 +279,64 @@ class TransacaoControllerTest {
                         .header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void devePermitirUsuarioConsultarSuaPropriaTransacao() throws Exception {
+
+        String email = "usuario" + System.currentTimeMillis() + "@teste.com";
+
+        mockMvc.perform(post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {
+                        "nome": "Usuario Teste",
+                        "email": "%s",
+                        "senha": "Senha123!"
+                    }
+                    """.formatted(email)))
+                .andExpect(status().isCreated());
+
+        String token = obterToken(email);
+
+        String categoriaJson = mockMvc.perform(post("/categorias")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {
+                        "nome": "Alimentação",
+                        "descricao": "Categoria de teste"
+                    }
+                    """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        Long categoriaId = com.jayway.jsonpath.JsonPath
+                .parse(categoriaJson).read("$.id", Long.class);
+
+        String transacaoJson = mockMvc.perform(post("/transacoes")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                    {
+                        "descricao": "Compra de teste",
+                        "valor": 100.00,
+                        "tipo": "DESPESA",
+                        "data": "2026-12-01",
+                        "categoriaId": %d
+                    }
+                    """.formatted(categoriaId)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        Long transacaoId = com.jayway.jsonpath.JsonPath
+                .parse(transacaoJson).read("$.id", Long.class);
+
+        mockMvc.perform(get("/transacoes/{id}", transacaoId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+    }
 }
