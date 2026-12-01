@@ -130,9 +130,13 @@ public class DespesaService {
     }
 
     private Categoria buscarCategoria(Long categoriaId) {
-        return categoriaRepository.findById(categoriaId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "categoria não encontrada"));
+        return categoriaRepository.findByIdAndUsuarioId(
+                categoriaId,
+                buscarUsuarioAutenticado().getId()
+        ).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Categoria não encontrada"
+        ));
     }
 
     private Usuario buscarUsuarioAutenticado(){
