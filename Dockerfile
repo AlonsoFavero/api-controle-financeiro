@@ -14,4 +14,6 @@ COPY --from=build /app/build/libs/api-controle-financeiro-0.0.1-SNAPSHOT.jar app
 
 EXPOSE 8080
 
+ENV SPRING_PROFILES_ACTIVE=prod
+
 ENTRYPOINT ["java", "-jar", "app.jar"]
