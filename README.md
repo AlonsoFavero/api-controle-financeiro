@@ -16,6 +16,14 @@ O projeto foi construído aplicando conceitos importantes do desenvolvimento Bac
 
 Um dos principais objetivos é garantir que cada usuário tenha acesso somente às suas próprias informações financeiras.
 
+## 🚀 Demonstração do Projeto
+
+- **API online (Render):** https://api-controle-financeiro-1.onrender.com
+- **Documentação Swagger:** https://api-controle-financeiro-1.onrender.com/swagger-ui/index.html
+- **Código-fonte:** https://github.com/AlonsoFavero/api-controle-financeiro
+
+> Observação: A API está hospedada no plano gratuito do Render e pode levar alguns instantes para responder na primeira requisição.
+
 ## 🚀 Funcionalidades
 
 ### 👤 Usuários e autenticação
