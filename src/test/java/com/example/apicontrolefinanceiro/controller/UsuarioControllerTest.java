@@ -46,4 +46,20 @@ public class UsuarioControllerTest {
                         .content("{\"nome\":\"Pedro\",\"email\":\"pedro@email.com\",\"senha\":\"123\"}")
         ).andExpect(status().isBadRequest());
     }
+
+    @Test
+    void deveRejeitarCadastroComEmailDuplicado() throws Exception {
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Maria\",\"email\":\"duplicado@email.com\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isCreated());
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Lucas\",\"email\":\"duplicado@email.com\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isConflict());
+    }
 }
