@@ -36,4 +36,14 @@ public class UsuarioControllerTest {
                         .content("{\"nome\":\"João\",\"email\":\"email-invalido\",\"senha\":\"Senha123\"}")
         ).andExpect(status().isBadRequest());
     }
+
+    @Test
+    void deveRejeitarCadastroComSenhaCurta() throws Exception {
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Pedro\",\"email\":\"pedro@email.com\",\"senha\":\"123\"}")
+        ).andExpect(status().isBadRequest());
+    }
 }
