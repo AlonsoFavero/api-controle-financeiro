@@ -26,4 +26,14 @@ public class UsuarioControllerTest {
                         .content("{\"nome\":\"Maria\",\"email\":\"maria@email.com\",\"senha\":\"Senha123\"}")
         ).andExpect(status().isCreated());
     }
+
+    @Test
+    void deveRejeitarCadastroComEmailInvalido() throws Exception {
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"João\",\"email\":\"email-invalido\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isBadRequest());
+    }
 }
