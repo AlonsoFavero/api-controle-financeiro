@@ -44,4 +44,20 @@ public class AuthControllerTest {
         ).andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty());
     }
+
+    @Test
+    void deveRejeitarLoginComSenhaIncorreta() throws Exception {
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Carlos\",\"email\":\"carlos.teste2@email.com\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isCreated());
+
+        mockMvc.perform(
+                        post("/auth")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"email\":\"carlos.teste2@email.com\",\"senha\":\"Senha224675\"}")
+                ).andExpect(status().isForbidden());
+    }
 }
