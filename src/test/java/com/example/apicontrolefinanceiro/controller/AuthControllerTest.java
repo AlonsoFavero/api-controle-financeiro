@@ -60,4 +60,14 @@ public class AuthControllerTest {
                                 .content("{\"email\":\"carlos.teste2@email.com\",\"senha\":\"Senha224675\"}")
                 ).andExpect(status().isForbidden());
     }
+
+    @Test
+    void deveRejeitarLoginComEmailNaoCadastrado() throws Exception {
+
+        mockMvc.perform(
+                post("/auth")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"naoexiste@email.com\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isForbidden());
+    }
 }
