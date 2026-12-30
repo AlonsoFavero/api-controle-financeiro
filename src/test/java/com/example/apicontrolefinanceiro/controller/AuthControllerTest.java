@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -25,5 +26,22 @@ public class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"email-invalido\",\"senha\":\"Senha123!\"}")
         ).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deveRealizarLoginComCredenciaisValidas() throws Exception{
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Carlos\",\"email\":\"carlos@email.com\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isCreated());
+
+        mockMvc.perform(
+                post("/auth")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"carlos@email.com\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
     }
 }
