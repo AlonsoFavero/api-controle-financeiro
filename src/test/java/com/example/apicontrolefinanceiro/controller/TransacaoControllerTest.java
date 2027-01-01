@@ -374,4 +374,27 @@ class TransacaoControllerTest {
                         .header("Authorization", "Bearer " + token)
         ).andExpect(status().isOk());
     }
+
+    @Test
+    void deveBloquearAcessoComTokenInvalido() throws Exception {
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Carlos\",\"email\":\"carlos.jwt@email.com\",\"senha\":\"Senha123\"}")
+        );
+
+        mockMvc.perform(
+                post("/auth")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"carlos.jwt@email.com\",\"senha\":\"Senha123\"}")
+        );
+
+        String tokenInvalido = "token-invalido";
+
+        mockMvc.perform(
+                get("/transacoes")
+                        .header("Authorization", "Bearer " + tokenInvalido)
+        ).andExpect(status().isForbidden());
+    }
 }
