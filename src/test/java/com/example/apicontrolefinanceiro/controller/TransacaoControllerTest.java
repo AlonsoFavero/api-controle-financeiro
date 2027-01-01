@@ -1,11 +1,13 @@
 package com.example.apicontrolefinanceiro.controller;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -346,5 +348,30 @@ class TransacaoControllerTest {
         mockMvc.perform(
                 get("/transacoes")
         ).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void devePermitirListagemComTokenValido() throws Exception{
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Carlos\",\"email\":\"carlos.jwt@email.com\",\"senha\":\"Senha123\"}")
+        );
+
+        MvcResult resultadoLogin = mockMvc.perform(
+                post("/auth")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Carlos\",\"email\":\"carlos.jwt@email.com\",\"senha\":\"Senha123\"}")
+
+        ).andReturn();
+
+        String resposta = resultadoLogin.getResponse().getContentAsString();
+        String token = JsonPath.read(resposta, "$.token");
+
+        mockMvc.perform(
+                get("/transacoes")
+                        .header("Authorization", "Bearer " + token)
+        ).andExpect(status().isOk());
     }
 }
