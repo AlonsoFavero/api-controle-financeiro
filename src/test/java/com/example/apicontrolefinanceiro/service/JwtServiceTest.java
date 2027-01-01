@@ -36,4 +36,13 @@ public class JwtServiceTest {
 
         assertFalse(validaToken);
     }
+
+    @Test
+    void deveExtrairEmailDoTokenJWT() {
+
+        String token = jwtService.gerarToken("carlos@email.com");
+        String extraindoToken = jwtService.extrairEmail(token);
+
+        assertEquals("carlos@email.com", extraindoToken);
+    }
 }
