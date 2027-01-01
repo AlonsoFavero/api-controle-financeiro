@@ -339,4 +339,12 @@ class TransacaoControllerTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void deveBloquearListagemSemToken() throws Exception{
+
+        mockMvc.perform(
+                get("/transacoes")
+        ).andExpect(status().isForbidden());
+    }
 }
