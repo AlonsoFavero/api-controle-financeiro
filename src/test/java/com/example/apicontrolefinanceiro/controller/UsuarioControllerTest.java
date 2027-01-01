@@ -62,4 +62,15 @@ public class UsuarioControllerTest {
                         .content("{\"nome\":\"Lucas\",\"email\":\"duplicado@email.com\",\"senha\":\"Senha123\"}")
         ).andExpect(status().isConflict());
     }
+
+    @Test
+    void deveRejeitarCadastroComNomeVazio() throws Exception {
+
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"\",\"email\":\"maria@email.com\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isBadRequest());
+    }
 }
