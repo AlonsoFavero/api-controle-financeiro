@@ -66,11 +66,20 @@ public class UsuarioControllerTest {
     @Test
     void deveRejeitarCadastroComNomeVazio() throws Exception {
 
-
         mockMvc.perform(
                 post("/usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"\",\"email\":\"maria@email.com\",\"senha\":\"Senha123\"}")
+        ).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deveRejeitarCadastroComEmailVazio() throws Exception {
+
+        mockMvc.perform(
+                post("/usuarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Maria\",\"email\":\"\",\"senha\":\"Senha123\"}")
         ).andExpect(status().isBadRequest());
     }
 }
