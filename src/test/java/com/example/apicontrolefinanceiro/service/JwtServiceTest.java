@@ -18,4 +18,13 @@ public class JwtServiceTest {
         String token = jwtService.gerarToken("carlos@email.com");
         assertNotNull(token);
     }
+
+    @Test
+    void deveValidarTokenJWT(){
+
+        String token = jwtService.gerarToken("carlos@email.com");
+        boolean validaToken = jwtService.validarToken(token);
+
+        assertTrue(validaToken);
+    }
 }
