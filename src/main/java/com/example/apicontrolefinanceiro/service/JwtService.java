@@ -34,6 +34,18 @@ public class JwtService {
                 .compact();
     }
 
+    public String gerarToken(String email, long validadeSegundos) {
+
+        Instant agora = Instant.now();
+
+        return Jwts.builder()
+                .subject(email)
+                .issuedAt(Date.from(agora))
+                .expiration(Date.from(agora.plusSeconds(validadeSegundos)))
+                .signWith(gerarChave())
+                .compact();
+    }
+
     public String extrairEmail(String token) {
         return obterClaims(token).getSubject();
     }
