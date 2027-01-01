@@ -27,4 +27,13 @@ public class JwtServiceTest {
 
         assertTrue(validaToken);
     }
+
+    @Test
+    void deveRejeitarTokenJWTInvalido() {
+
+        String token = "token-invalido";
+        boolean validaToken = jwtService.validarToken(token);
+
+        assertFalse(validaToken);
+    }
 }
