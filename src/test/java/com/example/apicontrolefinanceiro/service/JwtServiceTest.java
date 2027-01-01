@@ -45,4 +45,13 @@ public class JwtServiceTest {
 
         assertEquals("carlos@email.com", extraindoToken);
     }
+
+    @Test
+    void deveRejeitarTokenJWTExpirado() {
+
+        String token = jwtService.gerarToken("carlos@email.com", 0);
+        boolean validaToken = jwtService.validarToken(token);
+
+        assertFalse(validaToken);
+    }
 }
