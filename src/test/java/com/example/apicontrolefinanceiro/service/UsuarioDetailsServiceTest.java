@@ -8,10 +8,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,5 +43,17 @@ public class UsuarioDetailsServiceTest {
         UserDetails resultado = usuarioDetailsService.loadUserByUsername("carlos@email.com");
 
         assertEquals("carlos@email.com", resultado.getUsername());
+    }
+
+    @Test
+    void deveLancarExcecaoQuandoUsuarioNaoEncontrado() {
+
+        when(usuarioRepository.findByEmail("naoexiste@email.com"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                UsernameNotFoundException.class,
+                () -> usuarioDetailsService.loadUserByUsername("naoexiste@email.com")
+        );
     }
 }
