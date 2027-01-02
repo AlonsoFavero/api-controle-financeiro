@@ -15,6 +15,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.util.List;
 
@@ -47,6 +48,8 @@ public class JwtAuthenticationFilterTest {
                 jwtService,
                 usuarioDetailsService
         );
+
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -184,5 +187,27 @@ public class JwtAuthenticationFilterTest {
         boolean resultado = jwtAuthenticationFilter.shouldNotFilter(request);
 
         assertTrue(resultado);
+    }
+
+    @Test
+    void deveLancarExcecaoQuandoUsuarioNaoEncontrado() throws Exception{
+
+        when(request.getHeader("Authorization"))
+                .thenReturn("Bearer token-valido");
+
+        when(jwtService.validarToken("token-valido"))
+                .thenReturn(true);
+
+        when(jwtService.extrairEmail("token-valido"))
+                .thenReturn("inexistente@email.com");
+
+        when(usuarioDetailsService.loadUserByUsername("inexistente@email.com"))
+                .thenThrow(new UsernameNotFoundException("Usuário não encontrado"));
+
+        assertThrows(
+                UsernameNotFoundException.class,
+                () -> jwtAuthenticationFilter.doFilterInternal(request, response, filterChain)
+        );
+
     }
 }
