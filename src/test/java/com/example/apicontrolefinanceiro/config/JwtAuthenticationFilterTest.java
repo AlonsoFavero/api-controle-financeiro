@@ -10,9 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class JwtAuthenticationFilterTest {
@@ -56,5 +55,25 @@ public class JwtAuthenticationFilterTest {
         verify(filterChain).doFilter(request, response);
 
         verifyNoInteractions(jwtService, usuarioDetailsService);
+    }
+
+    @Test
+    void deveContinuarRequisicaoComTokenInvalido() throws Exception {
+
+        when(request.getHeader("Authorization"))
+                .thenReturn("Bearer token-invalido");
+
+        when(jwtService.validarToken("token-invalido"))
+                .thenReturn(false);
+
+        jwtAuthenticationFilter.doFilterInternal(
+                request,
+                response,
+                filterChain
+        );
+
+        verify(jwtService, never()).extrairEmail("token-invalido");
+
+        verifyNoInteractions( usuarioDetailsService);
     }
 }
