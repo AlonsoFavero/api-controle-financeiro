@@ -9,12 +9,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-
 import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.when;
+
 
 @ExtendWith(MockitoExtension.class)
 public class UsuarioDetailsServiceTest {
@@ -55,5 +57,24 @@ public class UsuarioDetailsServiceTest {
                 UsernameNotFoundException.class,
                 () -> usuarioDetailsService.loadUserByUsername("naoexiste@email.com")
         );
+    }
+
+    @Test
+    void deveRetornarUsuarioComAutoridade(){
+
+        Usuario usuario = new Usuario();
+        usuario.setNome("Carlos");
+        usuario.setEmail("carlos@email.com");
+        usuario.setSenha("Senha123");
+
+        when(usuarioRepository.findByEmail("carlos@email.com"))
+                .thenReturn(Optional.of(usuario));
+
+        UserDetails resultado = usuarioDetailsService.loadUserByUsername("carlos@email.com");
+
+        assertTrue(resultado.getAuthorities()
+                .stream()
+                .anyMatch(autoridade -> autoridade.getAuthority().equals("ROLE_USER")));
+
     }
 }
