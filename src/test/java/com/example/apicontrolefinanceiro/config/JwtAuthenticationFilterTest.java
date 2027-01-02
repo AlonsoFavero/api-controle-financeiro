@@ -175,4 +175,14 @@ public class JwtAuthenticationFilterTest {
         verify(filterChain).doFilter(request, response);
         verifyNoInteractions(jwtService, usuarioDetailsService);
     }
+
+    @Test
+    void deveIgnorarRequisicoesDaApiDocs() {
+
+        when(request.getServletPath()).thenReturn("/v3/api-docs/");
+
+        boolean resultado = jwtAuthenticationFilter.shouldNotFilter(request);
+
+        assertTrue(resultado);
+    }
 }
