@@ -77,4 +77,20 @@ public class UsuarioDetailsServiceTest {
                 .anyMatch(autoridade -> autoridade.getAuthority().equals("ROLE_USER")));
 
     }
+
+    @Test
+    void deveRetornarSenhaDoUsuario() {
+
+        Usuario usuario = new Usuario();
+        usuario.setNome("Carlos");
+        usuario.setEmail("carlos@email.com");
+        usuario.setSenha("Senha123");
+
+        when(usuarioRepository.findByEmail("carlos@email.com"))
+                .thenReturn(Optional.of(usuario));
+
+        UserDetails resultado = usuarioDetailsService.loadUserByUsername("carlos@email.com");
+
+        assertEquals("Senha123", resultado.getPassword());
+    }
 }
