@@ -10,6 +10,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import static org.mockito.Mockito.*;
 
@@ -75,5 +79,38 @@ public class JwtAuthenticationFilterTest {
         verify(jwtService, never()).extrairEmail("token-invalido");
 
         verifyNoInteractions( usuarioDetailsService);
+    }
+
+    @Test
+    void deveAutenticarUsuarioComTokenValido() throws Exception {
+
+        String token = "token-valido";
+
+        when(request.getHeader("Authorization"))
+                .thenReturn("Bearer " + token);
+
+        when(jwtService.validarToken(token))
+                .thenReturn(true);
+
+        when(jwtService.extrairEmail(token))
+                .thenReturn("carlos@email.com");
+
+        UserDetails usuario = User.withUsername("carlos@email.com")
+                .password("Senha123")
+                .authorities("ROLE_USER")
+                .build();
+
+        when(usuarioDetailsService.loadUserByUsername("carlos@email.com"))
+                .thenReturn(usuario);
+
+        jwtAuthenticationFilter.doFilterInternal(
+                request,
+                response,
+                filterChain
+        );
+
+        verify(usuarioDetailsService).loadUserByUsername("carlos@email.com");
+
+        assertNotNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }
