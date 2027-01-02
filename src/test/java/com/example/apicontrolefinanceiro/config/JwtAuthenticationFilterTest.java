@@ -15,6 +15,7 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -112,5 +113,15 @@ public class JwtAuthenticationFilterTest {
         verify(usuarioDetailsService).loadUserByUsername("carlos@email.com");
 
         assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    void deveIgnorarRequisicoesDoSwagger() {
+
+        when(request.getServletPath()).thenReturn("/swagger-ui/index.html");
+
+        boolean resultado = jwtAuthenticationFilter.shouldNotFilter(request);
+
+        assertTrue(resultado);
     }
 }
