@@ -159,4 +159,20 @@ public class JwtAuthenticationFilterTest {
                 SecurityContextHolder.getContext().getAuthentication()
         );
     }
+
+    @Test
+    void deveIgnorarCabecalhoSemBearer() throws Exception {
+
+        when(request.getHeader("Authorization"))
+                .thenReturn("Basic token-123");
+
+        jwtAuthenticationFilter.doFilterInternal(
+                request,
+                response,
+                filterChain
+        );
+
+        verify(filterChain).doFilter(request, response);
+        verifyNoInteractions(jwtService, usuarioDetailsService);
+    }
 }
