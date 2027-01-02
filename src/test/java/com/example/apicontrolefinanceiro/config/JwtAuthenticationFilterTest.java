@@ -10,12 +10,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -123,5 +126,37 @@ public class JwtAuthenticationFilterTest {
         boolean resultado = jwtAuthenticationFilter.shouldNotFilter(request);
 
         assertTrue(resultado);
+    }
+
+    @Test
+    void naoDeveSubstituirAutenticacaoExistente() throws Exception {
+
+        UsernamePasswordAuthenticationToken autenticacao =
+                new UsernamePasswordAuthenticationToken(
+                        "usuario-existente",
+                        null,
+                        List.of(new SimpleGrantedAuthority("ROLE_USER"))
+                );
+
+        SecurityContextHolder.getContext().setAuthentication(autenticacao);
+
+        when(request.getHeader("Authorization"))
+                .thenReturn("Bearer token-invalido");
+
+        when(jwtService.validarToken("token-invalido"))
+                .thenReturn(true);
+
+        jwtAuthenticationFilter.doFilterInternal(
+                request,
+                response,
+                filterChain
+        );
+
+        verifyNoInteractions( usuarioDetailsService);
+
+        assertSame(
+                autenticacao,
+                SecurityContextHolder.getContext().getAuthentication()
+        );
     }
 }
